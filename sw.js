@@ -1,4 +1,4 @@
-const cacheName='showtime-shell-1'
+const cacheName='showtime-shell-2'
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./app.js','./app.css','./icon192.png','./app.webmanifest'])).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{

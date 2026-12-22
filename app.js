@@ -22,7 +22,7 @@ async function init(s){
  key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
  for(const c of ['view','edit']){
   const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array([...enc.encode(c),...raw])))
-  urls[c]='https://ntfy.sh/st'+Array.from(h,x=>x.toString(16).padStart(2,'0')).join('').slice(0,42)
+  urls[c]=(c==='edit'?'https://ntfy.envs.net/st':'https://ntfy.sh/st')+Array.from(h,x=>x.toString(16).padStart(2,'0')).join('').slice(0,42)
  }
  secret=s
 }
@@ -135,8 +135,8 @@ function settings(){
  panel(hero('Lincoln Square · IMAX','Settings','Times, seats and movie choices sync to your monitors.')+
  '<section><h2>Seat preferences</h2><label>Closest row<select id="row">'+[...'DEFGHJKLM'].map(r=>'<option>'+r+'</option>').join('')+'</select></label><label>Distance from center<select id="width"><option value="24">Any eligible seat</option><option value="12">Within 12 seats</option><option value="8">Within 8 seats</option><option value="4">Within 4 seats</option></select></label><small>Center first, then looking right. Both seats in a pair must fit. Existing pair quality rules still apply.</small></section>'+
  '<section><h2>Notifications</h2><select aria-label="Seat notifications" id="notify"><option value="all">Pairs and singles</option><option value="pairs">Pairs only</option><option value="mute">Mute show alerts</option></select><small>Controls seat alerts on Windows and your existing phone subscription. Booking is separate.</small></section>'+
- '<section><h2>Booking limits</h2><label class="line">Approved movies only<input type="checkbox" id="auto"></label><label class="line">Friend ticket cap, USD<input type="number" min="0" max="45" id="cap" inputmode="numeric"></label><label>Shows per movie<select id="limit"><option value="1">One</option><option value="2">Up to two</option></select></label><small>One A-List slot per show. Pair first, up to $45 total via PayPal including fees. A $0 single only when no good pair remains. Changes apply to future attempts. Passkeys and confirmations stay with you.</small></section>'+
- '<section><h2>This device</h2><p>Keep your pairing code private. Removing it here leaves your alerts and other devices running.</p><button id="forget">Forget this device</button></section>')
+ '<section><h2>Booking limits</h2><label class="line">Enable auto-booking<input type="checkbox" id="auto"></label><label class="line">Friend ticket cap, USD<input type="number" min="0" max="45" id="cap" inputmode="numeric"></label><label>Shows per movie<select id="limit"><option value="1">One</option><option value="2">Up to two</option></select></label><small>One A-List slot per show. Pair first, up to $45 total via PayPal including fees. A $0 single only when no good pair remains. Changes apply to future attempts. Passkeys and confirmations stay with you.</small></section>'+
+ '<section><h2>This device</h2><p>Settings edits are encrypted before sending via ntfy.envs.net. Snapshots use ntfy.sh. Keep your pairing code private. Removing it here leaves your alerts and other devices running.</p><button id="forget">Forget this device</button></section>')
  for(const k of ['row','width','notify','auto','cap','limit']){
  const el=$(k)
  if(k==='auto')el.checked=a[k];else el.value=a[k]
