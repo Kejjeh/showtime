@@ -1,0 +1,37 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--mint:#bafa99;--muted:#afbfbd;--edge:#334443;--pane:#192526;--teal:#88ded5;--gold:#ffcc85}
+body{background:#10191a;color:#f5f6ed;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0}
+main,#dock{width:min(100%,650px);margin:auto}
+main{padding:calc(14px + env(safe-area-inset-top)) 17px calc(175px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+header,.line,.brand,nav,aside,.actions,.ticket,.week,.dates{display:flex;align-items:center;gap:10px}
+header,.line,aside{justify-content:space-between}header{margin:0 0 16px -5px}.brand{font-weight:750;font-size:22px;letter-spacing:-.8px;gap:3px}
+h1,h2,h3,p{margin:0}h1{font-size:34px;letter-spacing:-1.4px;line-height:1.14;margin:10px 0}
+h2{font-size:19px;letter-spacing:-.4px;margin-bottom:6px}h3{font-size:16px;line-height:1.25}
+p,small,.sub,#banner,summary{font-size:14px;color:var(--muted)}p{margin:7px 0 13px}small{display:block}
+section,details,.ticket{padding:17px;background:var(--pane);border-radius:20px;border:1px solid var(--edge);margin:12px 0}
+details{padding:12px 15px}summary{color:var(--mint);cursor:pointer}
+button,a,input,select{font:inherit;color:inherit;border-radius:12px;min-height:44px;max-width:100%}
+button,a,select,input{background:#233333;border:1px solid #3b504e;padding:10px 12px;cursor:pointer}
+button,a{font-weight:650;text-align:center;font-size:14px}a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+select{width:100%;margin:6px 0 10px}input{min-width:0}input[type=time]{width:127px}input[type=date]{flex:1}
+input[type=password]{width:100%;margin-bottom:12px}input[type=checkbox]{accent-color:var(--mint);width:25px;min-height:25px;flex-shrink:0}
+input[type=number]{width:80px}button:disabled{opacity:.55}button:active,a:active{transform:scale(.98)}
+.green,.selected{color:#132119;background:var(--mint);border-color:transparent}
+#refresh,#undo{background:none;border:0;color:var(--teal)}#banner:not(:empty){padding:9px 12px;border-radius:12px;background:#263738;color:#f7dda9;margin-bottom:12px}
+.hero{background:linear-gradient(130deg,#23443c,#163032);border-color:#34584f;overflow:hidden;position:relative}
+.hero:after{content:'';position:absolute;right:-62px;top:-78px;height:143px;width:143px;border-radius:50%;box-shadow:0 0 0 10px #adffbf16,0 0 0 23px #adffbf0d,0 0 0 40px #adffbf09;pointer-events:none}
+.kicker{color:var(--mint);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:1.5px}
+.segment{display:flex;background:#0d1415;gap:4px;padding:4px;border-radius:15px;margin:13px 0}
+.segment button{flex:1;border:0;padding:6px;min-height:39px}.segment button:not(.selected){background:none;color:var(--muted)}
+.ticket{padding:0;gap:0;overflow:hidden;align-items:stretch}.stub{width:84px;flex-shrink:0;border-right:1px dashed #506764;display:grid;align-content:center;text-align:center;background:#1d2f2e;padding:13px 0;color:var(--teal);font-weight:700;font-size:13px}.stub b{font-size:29px;line-height:1.14;color:white}
+.info{padding:14px;flex:1;min-width:0;overflow-wrap:anywhere}.info strong{color:var(--mint)}.info a{background:none;border:0;padding:0;color:var(--teal)}
+.info .line{margin-top:7px}.warn{color:var(--gold)}
+.week{gap:4px;margin:12px 0}.week button{flex:1;padding:2px;font-size:13px}.dates{flex-wrap:wrap;margin-top:9px}.dates button{color:var(--teal)}
+section .line{padding:10px 0;border-bottom:1px solid var(--edge)}section .line:last-child{border:none;padding-bottom:0}
+.actions{flex-wrap:wrap;margin-top:10px}.actions>*{flex:1}.movie .line{padding:0;border:0}.movie .kicker{margin-bottom:6px}.movie p{margin-bottom:0}
+#dock{position:fixed;bottom:0;left:0;right:0;background:#132021f7;border-top:1px solid var(--edge);padding:5px 8px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(14px)}
+nav{gap:2px}nav button{flex:1;border:0;background:none;font-size:12px;font-weight:550;color:var(--muted);padding:6px 2px}
+nav svg{width:23px;height:23px;display:block;margin:0 auto 3px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--mint)}aside{padding:6px;font-size:14px;border-bottom:1px solid var(--edge)}aside span{flex:1}
+@media(max-width:370px){main{padding-inline:10px}section,.info{padding:12px}.stub{width:67px}.line{gap:6px}input[type=time]{width:115px}}
