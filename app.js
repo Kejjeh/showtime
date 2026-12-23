@@ -41,7 +41,7 @@ async function unpack(body){
 const cacheParts=new Map()
 async function pull(){
  const obj=await unpack(await readRelay('view'))
- await Promise.all(['prefs','plus','rows'].map(async field=>{
+ await Promise.all(['prefs','plus','rows','mail'].map(async field=>{
   const part=obj[field]
   if(!part?.ref)return
   if(!/^[0-9a-f]{24}$/.test(part.ref)||!Number.isInteger(part.n)||part.n>12||part.n<1)throw Error()
@@ -57,6 +57,8 @@ async function pull(){
  if(obj.sent<(view.sent||0)||obj.prefs.rev<(view.prefs?.rev||0))throw Error()
  obj.prefs.plus??={}
  obj.plus??={}
+ if(obj.plus.assistant&&!obj.plus.assistant.finished)obj.plus.assistant.finished=obj.finished
+ if(obj.mail)obj.mail.last=obj.lastMail
  return obj
 }
 async function wrapEdit(obj){
@@ -115,7 +117,7 @@ async function refresh(){
    }else if(p)return
    else message='Waiting for the monitor to confirm…'
  }
- const redraw=!p||data.prefs.rev!==view.prefs.rev||!!message||(tab===0||tab===5)&&data.sent!==view.sent
+ const redraw=!p||tab===4&&data.lastMail!==view.lastMail||data.prefs.rev!==view.prefs.rev||!!message||(tab===0||tab===5)&&data.sent!==view.sent
  const opened=redraw&&tab===0?[...document.querySelectorAll('.xp-preview[open]')].map(el=>el.parentElement.id):[]
  view=data;p=structuredClone(view.prefs)
  if(redraw){
@@ -132,7 +134,7 @@ function bookingCard(){
  const age=Date.now()-Date.parse(a.finished)
  const ready=a.status==='Watching'&&age>=0&&age<600000&&!dirty&&!pending&&!view.waiting
  const picks=ready?a.picks.filter(x=>Date.parse(x.time)>Date.now()):[]
- const status=dirty||pending?'Save and sync changes to update picks':a.status!=='Watching'?a.status:!ready?'Refresh for the latest scan':picks.length?'Confirm A-List, seats and total at AMC. Log each order in Tickets.':'No matching seats in your hours'
+ const status=dirty||pending?'Save and sync changes to update picks':a.status!=='Watching'?a.status:!ready?'Refresh for the latest scan':picks.length?'Confirm A-List, seats and total at AMC. Check Tickets after purchase.':'No matching seats in your hours'
  return '<section id="booking" class="xp"><div class="kicker">Lincoln Square IMAX · '+Number(a.count??0)+' approved</div><h2>Booking Assistant</h2><small>'+clean(status)+'</small>'+picks.map(x=>{
   const exact=/^https:\/\/www\.amctheatres\.com\/showtimes\/\d{7,12}\/seats$/.test(x.url)
   const link=exact?x.url:'https://www.amctheatres.com/movie-theatres/new-york-city/amc-lincoln-square-13/showtimes?date='+encodeURIComponent(x.day)

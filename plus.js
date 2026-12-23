@@ -238,6 +238,14 @@ window.plus = (() => {
     return true
   }
   let ticketPage='next'
+  function mailPanel(){
+    const m=view.mail
+    if(!Array.isArray(m?.rows))return ''
+    const on=cfg().mailSync!==false
+    const stamp=m.last?new Date(m.last*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No automatic check yet'
+    const section=(rows,label)=>rows.length?'<details><summary>'+clean(label)+' · '+rows.length+'</summary>'+rows.map(([t,title,v,seats,state,al])=>'<article><h3>'+clean(title)+'</h3><small>'+clean(when(t))+' · '+t.slice(0,4)+'</small><small>'+clean(v)+'</small><strong>'+clean(seats)+'</strong><small>'+clean(state)+(al?' · A-List savings':'')+'</small></article>').join('')+'</details>':''
+    return '<section class="xp" id="xp-mail"><div class="kicker">AMC receipts · '+m.rows.length+' orders</div><h2>'+clean(on?m.state:'Import paused')+'</h2><small>'+clean(stamp)+'</small>'+check('xp-mail-on','Import new receipts',on)+'<small>Pausing leaves Gmail forwarding on. Orders do not confirm attendance. Review refunds show original seats.</small>'+(m.unmatched?'<p>'+m.unmatched+' messages need review in the ticket inbox.</p>':'')+section(m.rows.filter(x=>x[4].startsWith('Review')),'Review')+'<details><summary>Order history</summary>'+[...new Set(m.rows.map(x=>x[0].slice(0,4)))].map(y=>section(m.rows.filter(x=>x[0].startsWith(y)),y)).join('')+'</details></section>'
+  }
   function tickets(){
     if(unavailable())return
     const c=cfg(),list=c.tickets.map((t,i)=>({t,i})).sort((a,b)=>Date.parse(a.t.time)-Date.parse(b.t.time))
@@ -245,9 +253,10 @@ window.plus = (() => {
     const active=list.filter(upcoming),past=list.filter(x=>!upcoming(x)).reverse()
     const cards=ticketPage==='next'?active:past
     const head=hero('Ticket wallet','My tickets',active.length?`Next up · ${when(active[0].t.time)}`:'Log your seats to watch for upgrades.')
-    panel(head+`<button class="green xp-wide" id="xp-add">+ Log ticket</button>
+    panel(head+mailPanel()+`<button class="green xp-wide" id="xp-add">+ Log ticket</button>
       <div class="segment"><button id="xp-next" class="${ticketPage==='next'?'selected':''}">Upcoming · ${active.length}</button><button id="xp-history" class="${ticketPage==='past'?'selected':''}">History · ${past.length}</button></div>`+
       (cards.map(({t,i})=>ticketCard(t,i)).join('')||`<p>No ${ticketPage==='next'?'upcoming':'past or cancelled'} tickets logged.</p>`)+savings()+`<p>Only logged tickets appear here. Change or cancel reservations through AMC.</p>`)
+    if($('xp-mail-on'))$('xp-mail-on').onchange=e=>{p.plus.mailSync=e.target.checked;changed();tickets()}
     el('xp-add',()=>ticketForm());el('xp-fees',setFees)
     el('xp-next',()=>{ticketPage='next';tickets()});el('xp-history',()=>{ticketPage='past';tickets()})
     each('xedit',(b,i)=>b.onclick=()=>ticketForm(cfg().tickets[i],+i))
