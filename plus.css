@@ -1,0 +1,66 @@
+/* Components inherit the paired app's palette, tap targets and dock. */
+.xp,.xp-field,.xp-grid,.xp-mode,.xp-score,.xp-buttons,#xp-editor{min-width:0;overflow-wrap:anywhere}
+.xp h2,.xp h3{margin-top:4px}
+.xp-body{white-space:pre-line}
+.xp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.xp-field{display:grid;margin:9px 0 11px;gap:5px;grid-template-columns:minmax(0,1fr)}
+.xp-field>span{font-size:14px;color:var(--muted)}
+.xp-field>input,.xp-field>select,.xp-field>input[type]{width:100%;margin:0;min-width:0;max-width:100%}
+.xp-field>input[type=date],.xp-field>input[type=month],.xp-field>input[type=time]{display:block;-webkit-appearance:none;padding-inline:6px}
+.xp-field input::-webkit-date-and-time-value{text-align:left;min-height:1.35em}
+.xp-mode{margin-top:10px;border-top:1px solid var(--edge)}
+.xp-mode select{font-size:16px}
+.xp-wide{display:block;width:100%;min-height:46px}
+.xp-score{padding:11px 12px;margin:9px 0 0;border-radius:14px;background:#0f1d1c}
+.xp-score b{font-size:23px;color:var(--mint);font-weight:640;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.xp-score small{font-size:13px}
+.xp-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:7px;margin:11px 0 0}
+.xp-buttons button,.xp-buttons a{padding:7px 4px}
+.xp-row,.xp-channel{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.xp-row h2{margin:0}
+.xp-flat,.xp-channel{background:none;border:none}
+.xp-flat{color:var(--teal);padding:6px}
+.xp-channel{width:100%;text-align:left;padding:11px 2px;border-radius:0;border-bottom:1px solid var(--edge);font-size:16px}
+.xp-channel:last-child{border-bottom:none}
+.xp-channel small{font-weight:400;font-size:13px}
+.xp-channel>span+span{color:var(--mint);font-size:25px;font-weight:400}
+.xp-danger{color:#ffb3a6}
+.xp-details,.xp-preview{background:transparent;border:0;padding:0;border-radius:0;margin:6px 0}
+.xp-details summary,.xp-preview summary{padding:12px 0;min-height:44px;font-weight:600}
+[id^=show-]:has(.xp-preview)>.ticket{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.xp-preview{border:1px solid var(--edge);border-top:0;margin:0 0 14px;padding:0 14px;border-radius:0 0 20px 20px;background:var(--pane)}
+.xp-preview>a{display:flex;width:100%;margin-top:10px;color:#122623;background:var(--mint);border-color:transparent}
+.xp-preview .xp-map~small{text-align:center}
+.xp-preview[open]{padding-bottom:14px}
+.xp-preview .xp-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}
+.xp-preview .xp-buttons button{font-size:13px;line-height:1.23}
+.xp-preview small b{color:var(--mint)}
+.xp-result:not(:empty){margin-top:8px;color:var(--gold)}
+.xp-map{display:block;width:100%;background:#0e1919;border-radius:12px;margin:2px 0 7px}
+.xp-map text{font-size:15px;fill:var(--muted)}
+.xp-map path{fill:none;stroke:#69938a;stroke-width:1.4}
+.xp-map .xp-axis{stroke:#213333;stroke-width:1}
+.xp-spot{fill:var(--teal)}
+.xp-choice{fill:var(--mint);stroke:#bafa993d;stroke-width:5}
+.xp-chart{margin:17px 0 20px}
+.xp-chart h3{margin-bottom:8px}
+.xp-bar{display:grid;grid-template-columns:78px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:26px}
+.xp-bar b{font-size:13px;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+.xp-bar progress{-webkit-appearance:none;appearance:none;display:block;width:100%;height:8px;border:none;border-radius:9px;overflow:hidden;background:#0f1919}
+.xp-bar progress::-webkit-progress-bar{background:#0f1919}
+.xp-bar progress::-webkit-progress-value{background:var(--teal);border-radius:9px}
+.xp-bar progress::-moz-progress-bar{background:var(--teal);border-radius:9px}
+#xp-editor{color:inherit;max-height:90vh;max-height:90dvh;overscroll-behavior:contain;width:min(480px,calc(100% - 24px));border:1px solid #43615b;background:var(--pane);border-radius:22px;padding:14px 17px 18px}
+#xp-editor::backdrop{background:#071112cc;backdrop-filter:blur(4px)}
+body:has(#xp-editor[open]){overflow:hidden}
+#xp-editor .line{padding:9px 0}
+#xp-editor small{margin:5px 0 8px}
+#xp-editor .xp-row{border-bottom:1px solid var(--edge);margin-bottom:13px;padding-bottom:6px}
+#xp-editor .xp-details{border-top:1px solid var(--edge)}
+#xp-editor .xp-wide{position:sticky;bottom:0;margin-top:12px}
+@media(max-width:359px){
+  #xp-editor{padding:10px 12px 15px;width:calc(100% - 16px);max-width:calc(100% - 16px)}
+  .xp-grid{gap:7px}
+  .xp-score{padding:10px 8px}
+  .xp-score b{font-size:20px}
+}

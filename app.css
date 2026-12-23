@@ -35,3 +35,8 @@ nav{gap:2px}nav button{flex:1;border:0;background:none;font-size:12px;font-weigh
 nav svg{width:23px;height:23px;display:block;margin:0 auto 3px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current=page]{color:var(--mint)}aside{padding:6px;font-size:14px;border-bottom:1px solid var(--edge)}aside span{flex:1}
 @media(max-width:370px){main{padding-inline:10px}section,.info{padding:12px}.stub{width:67px}.line{gap:6px}input[type=time]{width:115px}}
+.focused{outline:2px solid var(--mint);border-radius:16px;scroll-margin-top:12px}
+nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+nav button{width:100%;min-width:0;font-size:clamp(9.5px,2.72vw,12px);letter-spacing:-.25px;padding-inline:0}
+nav svg{width:21px;height:21px}
+@media(max-width:365px){nav{grid-template-columns:repeat(4,1fr)}nav button{font-size:12px}nav svg{display:none}main{padding-bottom:215px}}
