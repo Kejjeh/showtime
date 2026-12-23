@@ -126,12 +126,27 @@ async function refresh(){
  }catch{note(p?'Offline or sync unavailable. Showing the last snapshot.':'Could not connect. Check your code and connection, then try again.')}
  finally{busy=false}
 }
+function bookingCard(){
+ const a=view.plus?.assistant
+ if(!a)return ''
+ const age=Date.now()-Date.parse(a.finished)
+ const ready=a.status==='Watching'&&age>=0&&age<600000&&!dirty&&!pending&&!view.waiting
+ const picks=ready?a.picks.filter(x=>Date.parse(x.time)>Date.now()):[]
+ const status=dirty||pending?'Save and sync changes to update picks':a.status!=='Watching'?a.status:!ready?'Refresh for the latest scan':picks.length?'Confirm A-List, seats and total at AMC. Log each order in Tickets.':'No matching seats in your hours'
+ return '<section id="booking" class="xp"><div class="kicker">Lincoln Square IMAX · '+Number(a.count??0)+' approved</div><h2>Booking Assistant</h2><small>'+clean(status)+'</small>'+picks.map(x=>{
+  const exact=/^https:\/\/www\.amctheatres\.com\/showtimes\/\d{7,12}\/seats$/.test(x.url)
+  const link=exact?x.url:'https://www.amctheatres.com/movie-theatres/new-york-city/amc-lincoln-square-13/showtimes?date='+encodeURIComponent(x.day)
+  const price=x.pair?'A-List + friend · PayPal up to $'+Number(p.app.cap)+' all in':'A-List solo · Verify $0'
+  return '<article><h3>'+clean(x.title)+'</h3><strong>'+dateLabel(x.time,{weekday:'short',month:'short',day:'numeric'})+' · '+clock(tm(x.time))+' ET</strong><div class="line"><b>'+clean(x.label)+'</b><a target="_blank" rel="noopener noreferrer" href="'+link+'">'+(exact?'AMC seats':'AMC times')+' ↗</a></div><small>'+clean(x.detail)+'</small><small>'+price+'</small>'+window.plus.preview(x.raw,x.time,x.pair?[x.label]:[],x.pair?[]:[x.label],x.day,false,x.points,link)+'</article>'
+ }).join('')+'</section>'
+}
 function available(){
  const rows=view.rows.filter(r=>new Date(r[1])>new Date()),pairs=rows.filter(r=>r[2].length)
  const updated=view.finished?new Date(view.finished).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET':'No complete scan yet'
  const old=!view.finished||Date.now()-Date.parse(view.finished)>1200000
  const shown=rows.filter(r=>!filter||(filter===1?r[2].length:r[3].length))
  let html=hero('Lincoln Square 13 · IMAX',view.waiting?'Scanning…':rows.length+' show'+(rows.length===1?'':'s')+' with seats',view.waiting?'Waiting for a full scan with your preferences.':pairs.length+' with pairs · '+updated)
+ html+=bookingCard()
  html+='<div class="segment">'+['All','Pairs','Singles'].map((v,i)=>'<button class="'+(i===filter?'selected':'')+'" data-filter="'+i+'">'+v+'</button>').join('')+'</div>'
  if(old&&!view.waiting)html+='<p class="warn">Older snapshot. Refresh before making plans.</p>'
  if(view.total>view.rows.length)html+='<p>Showing the first '+view.rows.length+' of '+view.total+' showtimes, pairs first.</p>'
@@ -153,7 +168,7 @@ function available(){
 }
 function movies(){
  const a=p.app
- let html=hero('2027 watchlist','Movies',(14-a.disabled.length)+' approved · '+(a.auto?'Booking enabled':'Booking paused'))
+ let html=hero('2027 watchlist','Movies',(14-a.disabled.length)+' approved · '+(a.auto?'Assistant on':'Assistant paused'))
  html+='<p>Pause or restore approved titles. New approvals require a conversation. Release dates are from your original watchlist and may change.</p>'
  for(const [name,id,d,label,i] of view.films){
  const toggle=i<0?'<small>Alerts only</small>':'<button data-film="'+i+'" class="'+(a.disabled.includes(i)?'':'selected')+'">'+(a.disabled.includes(i)?'Paused':'Approved')+'</button>'
@@ -170,7 +185,7 @@ function schedule(){
  let html=hero('New York · ET','Schedule','Choose start times, including the latest minute.')
  html+='<section><h2>Show starts</h2>'+[['start','Days off from'],['work','Workdays from'],['end','Latest start']].map(([id,s])=>'<label class="line">'+s+'<input type="time" id="'+id+'" value="'+inputTime(p[id])+'"></label>').join('')+'</section>'
  html+='<section><h2>Workweek</h2><small>Highlighted days use your workday start.</small><div class="week">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map((d,i)=>'<button data-week="'+i+'" class="'+(p.days.includes(i)?'selected':'')+'" aria-pressed="'+p.days.includes(i)+'">'+d+'</button>').join('')+'</div><h2>Days off</h2><div class="line"><input id="date" aria-label="Date off" type="date" min="'+today()+'"><button id="add">+ Add</button></div><div class="dates">'+p.off.filter(d=>d>=today()).map(d=>'<button data-remove="'+clean(d)+'">'+dateLabel(d,{month:'short',day:'numeric',year:'numeric'})+' ×</button>').join('')+'</div></section>'
- panel(html+'<section><h2>Off-hours alerts</h2><select id="sparse" aria-label="Off-hours alerts"><option value="1">No good shows in my hours</option><option value="2">Fewer than two good shows</option><option value="0">Never</option></select><small>One suggestion per scarce film after a complete scan. Off-hours shows are never auto-booked. 9 AM and 2:30 AM are always excluded.</small></section>')
+ panel(html+'<section><h2>Off-hours alerts</h2><select id="sparse" aria-label="Off-hours alerts"><option value="1">No good shows in my hours</option><option value="2">Fewer than two good shows</option><option value="0">Never</option></select><small>One suggestion per scarce film after a complete scan. Off-hours shows stay outside the assistant. 9 AM and 2:30 AM are always excluded.</small></section>')
  $('sparse').value=p.sparse;$('sparse').onchange=e=>{p.sparse=+e.target.value;changed()}
  for(const id of ['start','work','end'])$(id).onchange=e=>{
  if(!e.target.value){e.target.value=inputTime(p[id]);return}
@@ -187,8 +202,8 @@ function settings(){
  const a=p.app
  panel(hero('Lincoln Square · IMAX','Settings','Times, seats and movie choices sync to your monitors.')+
  '<section><h2>Seat preferences</h2><label>Closest row<select id="row">'+[...'DEFGHJKLM'].map(r=>'<option>'+r+'</option>').join('')+'</select></label><label>Distance from center<select id="width"><option value="24">Any eligible seat</option><option value="12">Within 12 seats</option><option value="8">Within 8 seats</option><option value="4">Within 4 seats</option></select></label><small>Center first, then looking right. Both seats in a pair must fit. Existing pair quality rules still apply.</small></section>'+
- '<section><h2>Notifications</h2><select aria-label="Seat notifications" id="notify"><option value="all">Pairs and singles</option><option value="pairs">Pairs only</option><option value="mute">Mute show alerts</option></select><small>Controls seat alerts on Windows and your existing phone subscription. Booking is separate.</small></section>'+
- '<section><h2>Booking limits</h2><label class="line">Enable auto-booking<input type="checkbox" id="auto"></label><label class="line">Friend ticket cap, USD<input type="number" min="0" max="45" id="cap" inputmode="numeric"></label><label>Shows per movie<select id="limit"><option value="1">One</option><option value="2">Up to two</option></select></label><small>One A-List slot per show. Pair first, up to $45 total via PayPal including fees. A $0 single only when no good pair remains. Changes apply to future attempts. Passkeys and confirmations stay with you.</small></section>'+
+ '<section><h2>Notifications</h2><select aria-label="Seat notifications" id="notify"><option value="all">Pairs and singles</option><option value="pairs">Pairs only</option><option value="mute">Mute show alerts</option></select><small>Controls seat alerts on Windows and your existing phone subscription. Mute also silences assistant alerts.</small></section>'+
+ '<section><h2>Booking Assistant</h2><label class="line">Recommend seats<input type="checkbox" id="auto"></label><label class="line">Friend ticket cap, USD<input type="number" min="0" max="45" id="cap" inputmode="numeric"></label><label>Shows per movie<select id="limit"><option value="1">One</option><option value="2">Up to two</option></select></label><small>One A-List slot per show. Pair first, up to $45 total via PayPal including fees. A $0 single only when no good pair remains. You finish checkout at AMC. No tickets are held.</small></section>'+
  '<section><h2>This device</h2><p>Settings edits are encrypted before sending via ntfy.envs.net. Snapshots use ntfy.sh. Keep your pairing code private. Removing it here leaves your alerts and other devices running.</p><button id="forget">Forget this device</button></section>')
  for(const k of ['row','width','notify','auto','cap','limit']){
  const el=$(k)
@@ -224,7 +239,7 @@ async function connect(code){
 $('connect').onclick=()=>connect($('code').value.trim().split('#').pop())
 const fragment=location.hash.slice(1)
 if(fragment)history.replaceState(null,'',location.pathname)
-let jump=/^show-\d{10}$/.test(fragment)?fragment:''
+let jump=/^(?:booking|show-\d{10})$/.test(fragment)?fragment:''
 if(fragment==='tickets')tab=4
 if(fragment==='discover')tab=5
 if(fragment==='alerts')tab=6
@@ -237,7 +252,7 @@ window.addEventListener('hashchange',()=>{
  if(!action||!p)return
  history.replaceState(null,'',location.pathname)
  if(dirty||pending||window.plus.editing()){note('Finish your pending changes before opening an alert.');return}
- if(/^show-\d{10}$/.test(action)){jump=action;tab=0;filter=0}
+ if(/^(?:booking|show-\d{10})$/.test(action)){jump=action;tab=0;filter=0}
  else if(['tickets','discover','alerts'].includes(action))tab={tickets:4,discover:5,alerts:6}[action]
  else return
  render()

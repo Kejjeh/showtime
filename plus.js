@@ -393,7 +393,7 @@ window.plus = (() => {
     const inbox=()=>`${items.length?pick('xp-source','Filter inbox',{'':'All channels',...enabled},source):''}
       ${recent.map(item=>`<section class="xp"><div class="kicker">${clean(channels[item.channel]||item.channel)}${item.priority>=3?' · Priority':''}</div><h2>${clean(item.title)}</h2><p class="xp-body">${clean(item.body||'')}</p>${link(item.url,'Open listing')}</section>`).join('')||'<section><h2>No recent finds</h2><p>Choose your alerts and add watches to follow new listings.</p></section>'}
       <section class="xp"><h2>Source status</h2>${Object.entries(data.health||{}).map(([k,v])=>`<div class="line"><b>${clean(channels[k]||k)}</b><small>${clean(v)}</small></div>`).join('')||'<small>Waiting for the first source report.</small>'}</section>`
-    const theater=()=>`<section class="xp"><div class="kicker">Primary</div><h2>Lincoln Square IMAX</h2><small>Auto-booking stays exclusive to this screen.</small></section>
+    const theater=()=>`<section class="xp"><div class="kicker">Primary</div><h2>Lincoln Square IMAX</h2><small>Booking Assistant only recommends this screen.</small></section>
       <section class="xp"><h2>Additional screens</h2><p>Alerts only. For other premium screens, pick a specific seat alert mode under Movies.</p>
       ${Object.entries(venues).map(([k,v])=>check('xp-venue-'+k,v,c.venues.includes(k))).join('')}</section>`
     panel(head+nav+[inbox,theater,analytics][discoverPage]())
@@ -568,7 +568,7 @@ window.plus = (() => {
         <section class="xp"><h2>My tickets</h2>
         ${pick('xp-lead','Remind before showtime',{0:'Off',30:'30 minutes',60:'1 hour',90:'90 minutes',120:'2 hours',180:'3 hours',240:'4 hours',360:'6 hours',720:'12 hours'},c.remind??120)}
         ${check('xp-member','A-List membership active',c.member!==false)}
-        <p>Turning this off pauses auto-booking. Turning it back on leaves auto-booking paused until you enable it in Settings.</p></section>
+        <p>Turning this off pauses the assistant. Turning it back on leaves the assistant paused until you enable it in Settings.</p></section>
         ${c.skip.length?`<section class="xp"><h2>Passed times</h2>${c.skip.map((s,i)=>`<div class="line"><small>${when(s)}</small><button data-xrestore="${i}">Restore</button></div>`).join('')}</section>`:''}`
     }
     panel(head+nav+[channelList,watches,rules][prefPage]())
