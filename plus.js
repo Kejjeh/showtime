@@ -126,10 +126,10 @@ window.plus = (() => {
       check('xp-remind','Show reminder',ticket.remind!==false)+
       (storageOK?`<details class="xp-details"><summary>Cost & reimbursement</summary>
         <p>These amounts save on this device when you tap Done, independently of sync. Enter the entire order, including fees.</p>
-        ${check('xp-alist','Used A-List',price.alist??c.member)}
+        ${pick('xp-alist','Used A-List?',{'':'Unknown',yes:'Yes',no:'No'},price.alist==null?'':price.alist?'yes':'no')}
         ${split(amount('xp-cost','Paid at AMC',price.cost),amount('xp-friend','Friend owes',price.friend))}
         ${amount('xp-paid','Received from friend',price.reimbursed)}
-        <p>Enter what you would have paid for your seat alone.</p>
+        <p>For extra seats, enter $0 if nobody owes or has paid. Below, compare what you would have paid for your seat alone.</p>
         ${split(amount('xp-retail','Same seat',price.retail),amount('xp-alt','Likely alternative',price.alternative))}
         <small>Use $0 if you would have skipped it. Leave an unknown price blank.</small>
       </details>`:'<p class="warn">Device costs unavailable. You can still record tickets.</p>')+
@@ -145,7 +145,7 @@ window.plus = (() => {
       if(c.tickets.some((t,i)=>i!==index&&costKey(t)===costKey(next)))return 'This show is already logged. Edit its existing seats.'
       if(storageOK){
         const val=id=>$(id).value===''?null:Number($(id).value)
-        const rows={...costs.rows,[costKey(next)]:{cost:val('xp-cost'),friend:val('xp-friend'),reimbursed:val('xp-paid'),retail:val('xp-retail'),alternative:val('xp-alt'),alist:$('xp-alist').checked}}
+        const rows={...costs.rows,[costKey(next)]:{cost:val('xp-cost'),friend:val('xp-friend'),reimbursed:val('xp-paid'),retail:val('xp-retail'),alternative:val('xp-alt'),alist:$('xp-alist').value===''?null:$('xp-alist').value==='yes'}}
         await storeCosts({rows})
       }
       if(editingTicket)c.tickets.splice(index,1,next)
@@ -154,40 +154,60 @@ window.plus = (() => {
   }
 
 
+
   const monthIndex=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7))
+  const cents=n=>n==null?null:Math.round(n*100)
+  const dollars=n=>n==null?'—':money(n/100)
+  function paidOrder(t){
+    const a=local(t),friends=t.seats.length-1
+    const received=cents(a.reimbursed)??(friends?null:0)
+    const spend=a.cost==null||received==null?null:cents(a.cost)-received
+    const owed=!friends?0:a.friend==null||received==null?null:Math.max(0,cents(a.friend)-received)
+    return {...a,retail:cents(a.retail),alternative:cents(a.alternative),spend,owed,friends}
+  }
   function savings(){
     if(!storageOK)return '<section><h2>A-List value</h2><small>Local costs unavailable. Open this device with its original pairing code.</small></section>'
-    const end=today(),start=costs.monthlyStart||end.slice(0,7)
+    const start=costs.monthlyStart||today().slice(0,7),end=costs.monthlyEnd||today().slice(0,7)
     const months=monthIndex(end)-monthIndex(start)+1
-    const records=cfg().tickets.filter(t=>t.time.slice(0,7)>=start&&t.time.slice(0,10)<=end&&t.status==='attended')
-    const used=records.map(local).filter(r=>r.alist)
-    const charges=number(costs.monthly)*months
-    const sum=key=>used.reduce((a,x)=>a+Math.round(number(x[key])*100),0)/100
-    const spend=sum('cost')-sum('reimbursed')
-    const owed=used.reduce((a,r)=>a+Math.max(0,number(r.friend)-number(r.reimbursed)),0)
+    const records=cfg().tickets.filter(t=>t.time.slice(0,7)>=start&&t.time.slice(0,7)<=end&&Date.parse(t.time)<=Date.now())
+    const unconfirmed=records.filter(t=>t.status==='booked').length
+    const visits=records.filter(t=>t.status==='attended').map(paidOrder)
+    const unknown=visits.filter(r=>r.alist==null).length
+    const used=visits.filter(r=>r.alist===true)
+    const charges=costs.monthly==null?null:cents(costs.monthly)*months
+    const sum=k=>!used.length||unknown||used.some(r=>r[k]==null)?null:used.reduce((n,r)=>n+r[k],0)
+    const spend=sum('spend'),owed=sum('owed')
+    const perVisit=!used.length||charges==null||unknown?null:charges/used.length
     function estimate(key,label){
-      const complete=costs.monthly!=null&&used.every(t=>t[key]!=null&&t.cost!=null)
-      const net=Math.round((sum(key)-spend-charges)*100)/100
-      const display=complete?(net<0?'−':'')+money(Math.abs(net)):'—'
-      return score(label,display)
+      const base=sum(key)
+      const net=base==null||charges==null||spend==null?null:base-spend-charges
+      return score(label,net==null?'—':(net<0?'−':'')+dollars(Math.abs(net)))
     }
     return `<section class="xp"><div class="xp-row"><h2>A-List value</h2><button id="xp-fees" class="xp-flat">Edit cost</button></div>
-      <small>${clean(start)} to now · ${used.length} A-List visits</small>
+      <small>${clean(start)} to ${clean(end)} · ${used.length} confirmed A-List visits</small>
+      ${unconfirmed?`<p class="warn">${unconfirmed} past reservations awaiting attendance. Excluded until marked attended.</p>`:''}
+      ${unknown?`<p class="warn">${unknown} attended with A-List use unknown on this device. Edit under History to complete totals.</p>`:''}
       ${split(estimate('retail','Saved vs same seat'),estimate('alternative','Saved vs alternative'))}
-      <p>${costs.monthly==null?'Set your membership cost to see savings.':`${money(charges)} dues · ${money(spend)} net ticket costs · ${money(owed)} still owed`}</p>
+      ${split(score('Dues per visit',dollars(perVisit)),score('Friend tickets',sum('friends')??'—'))}
+      <p>Same seats ${dollars(sum('retail'))} · Alternatives ${dollars(sum('alternative'))}</p>
+      <p>${dollars(charges)} dues · ${dollars(spend)} net ticket costs · ${dollars(owed)} still owed</p>
+      ${costs.monthly==null?'<p>Set your membership cost to calculate savings.</p>':''}
       <details class="xp-details"><summary>How we count</summary>
-        <p>Attended A-List visits only. Savings subtract ${months} calendar month${months===1?'':'s'} of dues and your order costs, less repayments received. Estimates assume the same monthly fee throughout.</p>
-        <p>Missing order or comparison prices leave that estimate blank. Enter a zero for free tickets. Prices stay encrypted on this device and are cleared if you forget it.</p>
+        <p>Only logged, attended A-List movies count. We exclude future, unconfirmed, cancelled and nonmember visits. Each extra seat counts as a friend ticket.</p>
+        <p>We subtract ${months} calendar month${months===1?'':'s'} of dues at one rate plus order costs less repayments from the comparison prices for your seat alone. Dues per visit divide total dues by confirmed A-List visits.</p>
+        <p>A dash means incomplete data or no visits. Enter $0 for free tickets or unpaid repayments. Amounts stay encrypted on this device and are erased when you forget it.</p>
       </details></section>`
   }
   function setFees(){
-    edit('Membership cost',amount('xp-monthly','Monthly fee including tax',costs.monthly)+input('xp-start','First month to count',costs.monthlyStart||today().slice(0,7),'month',`max="${today().slice(0,7)}" required`)+
-      '<small>Applies through this month. This setting saves only on this device.</small>',async()=>{
-      const start=$('xp-start').value
-      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)||start>today().slice(0,7))return 'Enter a valid month, like 2026-01.'
-      await storeCosts({monthly:$('xp-monthly').value===''?null:+$('xp-monthly').value,monthlyStart:start})
+    const month=`max="${today().slice(0,7)}"`
+    edit('Membership cost',amount('xp-monthly','Monthly fee including tax',costs.monthly)+input('xp-start','First month to count',costs.monthlyStart||today().slice(0,7),'month',month+' required')+input('xp-stop','Last month (optional)',costs.monthlyEnd,'month',month)+
+      '<small>Leave the last month empty to include the current month. Saves only on this device.</small>',async()=>{
+      const start=$('xp-start').value,end=$('xp-stop').value
+      if([start,end||start].some(s=>!/^\d{4}-(0[1-9]|1[0-2])$/.test(s)||s>today().slice(0,7))||(end&&end<start))return 'Check the month range through this month.'
+      await storeCosts({monthly:$('xp-monthly').value===''?null:+$('xp-monthly').value,monthlyStart:start,monthlyEnd:end})
     })
   }
+
   function calendar(t){
     const date=d=>new Date(d).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
     const safe=s=>String(s).replace(/[\r\n]+/g,' ').replace(/[\\,;]/g,'\\$&')
@@ -202,12 +222,14 @@ window.plus = (() => {
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }
   function ticketCard(t,i){
-    const price=local(t),paid=number(price.reimbursed),debt=number(price.friend)-paid
+    const {spend,owed,alist}=paidOrder(t),past=t.status==='booked'&&Date.parse(t.time)<=Date.now()
     const buttons=`<button data-xedit="${i}">Edit</button>${t.status==='booked'?`<button data-xcal="${i}">Calendar</button>`:''}<button class="xp-danger" data-xdel="${i}">Remove</button>`
     return `<section class="xp"><div class="kicker">${clean(states[t.status])} · ${when(t.time)}</div>
       <h2>${clean(t.title)}</h2><small>${clean(t.venue||home)} · ${clean(t.seats.join(', '))}</small>
-      ${price.cost!=null||debt>0?`<small>${money(number(price.cost)-paid)} net${debt>0?` · ${money(debt)} still owed`:''}</small>`:''}
-      ${t.status==='booked'?mode(t.title):''}
+      ${past?'<small class="warn">Confirm attendance in Edit</small>':''}
+      ${t.status==='attended'&&alist==null?'<small>A-List use unknown</small>':''}
+      ${spend!=null||owed>0?`<small>${dollars(spend)} net${owed>0?` · ${dollars(owed)} still owed`:''}</small>`:''}
+      ${t.status==='booked'&&!past?mode(t.title):''}
       <div class="xp-buttons">${buttons}</div></section>`
   }
   function unavailable(){
@@ -275,7 +297,7 @@ window.plus = (() => {
         <button data-act="invite">Invite</button><button data-act="cal">Calendar</button>
         <button data-act="snooze">${paused?'Resume film':'Mute film 1h'}</button>
         <button data-act="skip">${skip?'Restore time':'Pass time'}</button>
-      </div><small role="status" class="xp-result"></small>
+      </div><small role="status" class="xp-result"></small>${mode(title)}
     </details>`
   }
   async function share(t,invite,output){
@@ -408,6 +430,47 @@ window.plus = (() => {
     {title:'Ninja BN601',max:70,condition:'new'},
     {title:'Made In 3-quart saucier 1153091',max:150,condition:'new',seller:'Williams Sonoma'}
   ]
+
+  const providers={resy:'Resy',opentable:'OpenTable'}
+  function providerLink(provider,url){
+    if(!Object.hasOwn(providers,provider))return ''
+    const root=provider+'.com',href=safeLink(url||'https://'+(provider==='resy'?'':'www.')+root+'/')
+    return href&&[root,'www.'+root].includes(new URL(href).host)?href:''
+  }
+  function diningFields(w){
+    return `<div id="xp-dining">
+      ${pick('xp-provider','Dining watch',{'':'Dining deals',...providers},w.provider||'')}
+      <div id="xp-reservation">
+        ${split(input('xp-party','Party size',w.party??2,'number','required min="1" max="20" step="1"'),input('xp-dine-date','Date · ET',w.date||today(),'date','required'))}
+        ${split(input('xp-dine-start','From · ET',inputTime(w.from??1080),'time','required'),input('xp-dine-end','Until · ET',inputTime(w.until??1200),'time','required'))}
+        <p>Save a plan here, then open the provider to set its alert. Showtime cannot enroll or book on your behalf.</p>
+      </div></div>`
+  }
+  function diningPlan(w,i){
+    if(!w.provider)return ''
+    const label=providers[w.provider],url=providerLink(w.provider,w.url)
+    if(!label||!url)return '<p>Check the provider and listing URL.</p>'
+    const tap=w.provider==='resy'?'Notify':'Notify Me'
+    const expired=w.date<today()
+    return `<p>${label} · Party of ${number(w.party)} · ${dateText(w.date)}<br>${clock(w.from)}–${clock(w.until)} ET</p>
+      <small>${expired?'Past date. Edit for a new plan.':w.enrolled?'Marked enrolled by you. Manage or cancel in '+label+'.':`Open ${label}, find the restaurant and choose this date, time and party. Tap ${tap} if available. Return here and mark enrolled.`}</small>
+      <small>Showtime only records your plan. Enrollment and booking stay with ${label}.</small>
+      ${expired?'':`<div class="xp-buttons">${link(url,label)}<button data-xenroll="${i}">${w.enrolled?'Clear mark':'Mark enrolled'}</button><button data-xinvite="${i}">Copy invite</button></div><small id="xp-invite-${i}" role="status"></small>`}`
+  }
+  function bindDining(){
+    each('xenroll',(b,i)=>b.onclick=()=>{
+      const watch=cfg().watches[i]
+      watch.enrolled=!watch.enrolled
+      changed();preferences()
+    })
+    each('xinvite',(b,i)=>b.onclick=async()=>{
+      const w=cfg().watches[i],out=$('xp-invite-'+i)
+      const text=`${w.title} on ${dateText(w.date)}, ${clock(w.from)}–${clock(w.until)} ET? Trying for ${w.party}.`
+      try{await navigator.clipboard.writeText(text);out.textContent='Invite copied.'}
+      catch{out.textContent=text}
+    })
+  }
+
   function watchForm(i=-1,preset={}){
     const c=cfg(),w=c.watches[i]||preset
     if(i<0&&c.watches.length>=20){note('You can track up to 20 watches.');return}
@@ -415,7 +478,8 @@ window.plus = (() => {
       input('xp-name','Title or search terms',w.title,'text','required maxlength="80"')+
       input('xp-url','Listing URL (optional)',w.url,'url','maxlength="400" placeholder="https://"')+
       '<small>Public listings only. Never use a private confirmation link. Alerts need a connected source.</small>'+
-      split(amount('xp-max','Maximum $',w.max),amount('xp-price','Original $',w.price))+
+      diningFields(w)+
+      `<div id="xp-prices">${split(amount('xp-max','Maximum $',w.max),amount('xp-price','Original $',w.price))}</div>`+
       `<div id="xp-shop">${split(input('xp-seller','Seller',w.seller,'text','maxlength="80"'),input('xp-condition','Condition',w.condition,'text','maxlength="80"'))}
         ${amount('xp-cashback','Cash back %',w.cashback,100)}<small id="xp-net"></small></div>`+
       `<div id="xp-travel">${input('xp-policy','Room & cancellation terms',w.policy,'text','maxlength="80"')}
@@ -426,7 +490,18 @@ window.plus = (() => {
       if(!title)return 'Enter a title.'
       if(url&&(!safeLink(url)||url.includes('\\')))return 'Use an HTTPS listing URL without a username or password.'
       const data={channel,title,url}
-      for(const k of ['max','price'])if($('xp-'+k).value!=='')data[k]=+$('xp-'+k).value
+
+      if(channel==='dining'&&$('xp-provider').value){
+        const provider=$('xp-provider').value,date=$('xp-dine-date').value
+        const party=+$('xp-party').value,from=valueTime($('xp-dine-start').value),until=valueTime($('xp-dine-end').value)
+        if(!providerLink(provider,url))return `Use a public ${providers[provider]} link or leave it blank.`
+        if(date<today()||until<=from)return 'Choose today or later with a start before the end time.'
+        if(!eastern(date+'T'+inputTime(from))||!eastern(date+'T'+inputTime(until)))return 'Choose valid New York times.'
+        Object.assign(data,{provider,date,party,from,until})
+        data.enrolled=w.enrolled===true&&Object.keys(data).every(k=>data[k]===w[k])
+      }
+
+      if(!data.provider)for(const k of ['max','price'])if($('xp-'+k).value!=='')data[k]=+$('xp-'+k).value
       if(channel==='shopping'){
         for(const k of ['seller','condition'])data[k]=$('xp-'+k).value.trim()
         if($('xp-cashback').value!=='')data.cashback=+$('xp-cashback').value
@@ -440,14 +515,21 @@ window.plus = (() => {
     })
     if(!$('xp-kind'))return
     function update(){
-      const shop=$('xp-kind').value==='shopping'
+      const shop=$('xp-kind').value==='shopping',dining=$('xp-kind').value==='dining'
+      const reservation=dining&&!!$('xp-provider').value
+      $('xp-dining').hidden=!dining
+      $('xp-reservation').hidden=!reservation
+      $('xp-prices').hidden=reservation
+      $('xp-prices').querySelectorAll('input').forEach(field=>field.disabled=reservation)
+      $('xp-reservation').querySelectorAll('input').forEach(field=>field.disabled=!reservation)
+      $('xp-name').previousElementSibling.textContent=reservation?'Restaurant':'Title or search terms'
       $('xp-shop').hidden=!shop
       $('xp-shop').querySelectorAll('input').forEach(field=>field.disabled=!shop)
       $('xp-travel').hidden=$('xp-kind').value!=='travel'
       const cost=$('xp-price').value
       $('xp-net').textContent=cost!==''?`Estimated net · ${money(cost*(1-$('xp-cashback').value/100))}`:''
     }
-    for(const id of ['xp-kind','xp-price','xp-cashback'])$(id).oninput=update
+    for(const id of ['xp-kind','xp-price','xp-cashback','xp-provider'])$(id).oninput=update
     update()
   }
   let prefPage=0
@@ -470,8 +552,8 @@ window.plus = (() => {
     function watches(){
       return `<button class="xp-wide green" id="xp-new">+ New watch</button>
       ${c.watches.map((w,i)=>`<section class="xp"><div class="kicker">${clean(channels[w.channel])}</div><h2>${clean(w.title)}</h2>
-        <small>${[w.max!=null?'Up to '+money(w.max):'',w.price!=null?'Original '+money(w.price):'',w.condition,w.seller,w.policy,w.review?'Codex review on':'',w.cashback?w.cashback+'% back':''].filter(Boolean).map(clean).join(' · ')}</small>
-        <div class="xp-buttons">${link(w.url,'Listing')}<button data-xwatch="${i}">Edit</button><button data-xremove="${i}" class="xp-danger">Remove</button></div></section>`).join('')||'<section><h2>Nothing tracked yet</h2><p>Add a watch to follow a product, a fare or a listing. Check Discover for source status.</p></section>'}
+        ${diningPlan(w,i)}<small>${[w.max!=null?'Up to '+money(w.max):'',w.price!=null?'Original '+money(w.price):'',w.condition,w.seller,w.policy,w.review?'Codex review on':'',w.cashback?w.cashback+'% back':''].filter(Boolean).map(clean).join(' · ')}</small>
+        <div class="xp-buttons">${w.provider?'':link(w.url,'Listing')}<button data-xwatch="${i}">Edit</button><button data-xremove="${i}" class="xp-danger">Remove</button></div></section>`).join('')||'<section><h2>Nothing tracked yet</h2><p>Add a watch to follow a product, a fare or a listing. Check Discover for source status.</p></section>'}
         <details class="xp"><summary>Shopping presets</summary>
           <small>Pick a starting point to edit before saving.</small>
           ${presets.map((w,i)=>`<button class="xp-channel" data-xpreset="${i}"><span>${clean(w.title)}<small>${money(w.max)} · New${w.seller?' · '+clean(w.seller):''}</small></span><span aria-hidden="true">+</span></button>`).join('')}</details>
@@ -496,6 +578,7 @@ window.plus = (() => {
     each('xremove',(b,i)=>b.onclick=()=>{if(confirm('Remove this watch?')){cfg().watches.splice(+i,1);preferences();changed()}})
     each('xrestore',(b,i)=>b.onclick=()=>{cfg().skip.splice(+i,1);preferences();changed()})
     each('xpreset',(b,i)=>b.onclick=()=>watchForm(-1,presets[i]))
+    bindDining()
     el('xp-new',()=>watchForm())
     for(const id of ['digest','start','end','travel_max','dining_max','event_max','event_days','event_search','event_borough','lead','member']){
       const field=$('xp-'+id)

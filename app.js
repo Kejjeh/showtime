@@ -1,7 +1,7 @@
 'use strict'
 const $=id=>document.getElementById(id),enc=new TextEncoder(),dec=new TextDecoder()
 const keyName='showtime-pair-v1',pendingName='showtime-pending-v1'
-let key,secret,view={},p,tab=0,filter=0,dirty=false,pending=null,busy=false,urls={},tick=0
+let key,secret,view={},p,tab=0,filter=0,dirty=false,pending=null,busy=false,tick=0
 const nav=['Available','Movies','Schedule','Settings','Tickets','Discover','Alerts']
 const paths=['M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4z M15 5v2m0 4v2m0 4v2','M3 4h18v16H3z M7 4v16m10-16v16M3 9h4m10 0h4M3 15h4m10 0h4','M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2','M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0m6 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0']
 paths.push('M4 5h16v14H4z M8 10h8m-8 4h5','M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20 M8 16l2-6 6-2-2 6z','M5 17h14l-2-4V9a5 5 0 0 0-10 0v4z M10 20h4')
@@ -115,9 +115,13 @@ async function refresh(){
    }else if(p)return
    else message='Waiting for the monitor to confirm…'
  }
- const redraw=!p||data.prefs.rev!==view.prefs.rev||!!message||tab===0||tab===5&&data.sent!==view.sent
+ const redraw=!p||data.prefs.rev!==view.prefs.rev||!!message||(tab===0||tab===5)&&data.sent!==view.sent
+ const opened=redraw&&tab===0?[...document.querySelectorAll('.xp-preview[open]')].map(el=>el.parentElement.id):[]
  view=data;p=structuredClone(view.prefs)
- if(redraw)render()
+ if(redraw){
+  render()
+  for(const id of opened){const d=$(id)?.querySelector('details');if(d)d.open=true}
+ }
  note(message||(Date.now()/1000-data.sent>2400?'Sync delayed. Check the monitor before relying on this view.':''))
  }catch{note(p?'Offline or sync unavailable. Showing the last snapshot.':'Could not connect. Check your code and connection, then try again.')}
  finally{busy=false}
@@ -228,4 +232,14 @@ const saved=/^[\w-]{43}$/.test(fragment)?fragment:localStorage.getItem(keyName)
 if(saved)connect(saved)
 setInterval(()=>{if(document.visibilityState==='visible'&&(pending||++tick%6===0))refresh()},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+window.addEventListener('hashchange',()=>{
+ const action=location.hash.slice(1)
+ if(!action||!p)return
+ history.replaceState(null,'',location.pathname)
+ if(dirty||pending||window.plus.editing()){note('Finish your pending changes before opening an alert.');return}
+ if(/^show-\d{10}$/.test(action)){jump=action;tab=0;filter=0}
+ else if(['tickets','discover','alerts'].includes(action))tab={tickets:4,discover:5,alerts:6}[action]
+ else return
+ render()
+})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
