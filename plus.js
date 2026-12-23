@@ -113,6 +113,7 @@ window.plus = (() => {
     costs=next
   }
   function forget(){localStorage.removeItem(vaultId);costs={};storageOK=true}
+  const seatText=(t,sep=', ')=>t.remaining?String(t.remaining)+' remaining (check AMC for seats)':t.seats.join(sep)
   function ticketForm(ticket={},index=-1){
     const c=cfg(), editingTicket=index>=0
     if(!editingTicket&&c.tickets.length>=60){note('Ticket limit reached. Remove an old record before adding another.');return}
@@ -122,7 +123,7 @@ window.plus = (() => {
       `<datalist id="xp-titles">${options.map(v=>`<option value="${clean(v)}"></option>`).join('')}</datalist>`+
       input('xp-theater','Theater',ticket.venue||home,'text','maxlength="80" required')+
       split(input('xp-date','Date',ticket.time?.slice(0,10)||today(),'date','required min="2000-01-01" max="2099-12-31"'),input('xp-time','Start · ET',ticket.time?.slice(11,16),'time','required'))+
-      split(input('xp-seats','Seats',ticket.seats?.join(', '),'text','maxlength="48" required placeholder="H21, H22"'),pick('xp-status','Status',states,ticket.status||'booked'))+
+      split(input('xp-seats',ticket.remaining?'Seats ('+ticket.remaining+' left, optional)':'Seats',ticket.seats?.join(', '),'text','maxlength="48" '+(ticket.remaining?'':'required ')+'placeholder="H21, H22"'),pick('xp-status','Status',states,ticket.status||'booked'))+
       check('xp-remind','Show reminder',ticket.remind!==false)+
       (storageOK?`<details class="xp-details"><summary>Cost & reimbursement</summary>
         <p>These amounts save on this device when you tap Done, independently of sync. Enter the entire order, including fees.</p>
@@ -136,12 +137,13 @@ window.plus = (() => {
       '<small>Save changes to sync your ticket. Seat alerts and reminders apply to Lincoln Square IMAX. Only AMC can change a reservation.</small>'
     edit(editingTicket?'Edit ticket':'Log ticket',fields,async()=>{
       const title=$('xp-film').value.trim(),venue=$('xp-theater').value.trim()
-      const seats=$('xp-seats').value.trim().toUpperCase().split(/[\s,;+]+/)
+      const seats=ticket.remaining&&!$('xp-seats').value.trim()?[]:$('xp-seats').value.trim().toUpperCase().split(/[\s,;+]+/)
       const time=eastern($('xp-date').value+'T'+$('xp-time').value)
       if(!title||!venue)return 'Enter the movie and theater.'
       if(!time)return 'Choose a valid start time in New York.'
       if(seats.length>8||new Set(seats).size!==seats.length||seats.some(v=>!/^[A-Z]{1,2}[1-9][0-9]{0,2}$/.test(v)))return 'Enter up to 8 unique seats, like J22, J23.'
       const next={title,time,seats,status:$('xp-status').value,venue,remind:$('xp-remind').checked}
+      if(ticket.remaining&&!seats.length)next.remaining=ticket.remaining
       if(c.tickets.some((t,i)=>i!==index&&costKey(t)===costKey(next)))return 'This show is already logged. Edit its existing seats.'
       if(storageOK){
         const val=id=>$(id).value===''?null:Number($(id).value)
@@ -159,7 +161,7 @@ window.plus = (() => {
   const cents=n=>n==null?null:Math.round(n*100)
   const dollars=n=>n==null?'—':money(n/100)
   function paidOrder(t){
-    const a=local(t),friends=t.seats.length-1
+    const a=local(t),friends=(t.remaining||t.seats.length)-1
     const received=cents(a.reimbursed)??(friends?null:0)
     const spend=a.cost==null||received==null?null:cents(a.cost)-received
     const owed=!friends?0:a.friend==null||received==null?null:Math.max(0,cents(a.friend)-received)
@@ -213,7 +215,7 @@ window.plus = (() => {
     const safe=s=>String(s).replace(/[\r\n]+/g,' ').replace(/[\\,;]/g,'\\$&')
     const text=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Showtime//Tickets//EN','BEGIN:VEVENT',
       `UID:${crypto.randomUUID()}@showtime.local`,`DTSTAMP:${date(Date.now())}`,`DTSTART:${date(t.time)}`,
-      `SUMMARY:${safe(t.title)}`,`LOCATION:${safe(t.venue||home)}`,`DESCRIPTION:Seats ${safe(t.seats.join(', '))}`]
+      `SUMMARY:${safe(t.title)}`,`LOCATION:${safe(t.venue||home)}`,`DESCRIPTION:Seats ${safe(seatText(t))}`]
     if(t.remind!==false&&cfg().remind>0)text.push('BEGIN:VALARM',`TRIGGER:-PT${cfg().remind}M`,'ACTION:DISPLAY','DESCRIPTION:Movie reminder','END:VALARM')
     text.push('END:VEVENT','END:VCALENDAR','')
     const a=document.createElement('a')
@@ -225,7 +227,7 @@ window.plus = (() => {
     const {spend,owed,alist}=paidOrder(t),past=t.status==='booked'&&Date.parse(t.time)<=Date.now()
     const buttons=`<button data-xedit="${i}">Edit</button>${t.status==='booked'?`<button data-xcal="${i}">Calendar</button>`:''}<button class="xp-danger" data-xdel="${i}">Remove</button>`
     return `<section class="xp"><div class="kicker">${clean(states[t.status])} · ${when(t.time)}</div>
-      <h2>${clean(t.title)}</h2><small>${clean(t.venue||home)} · ${clean(t.seats.join(', '))}</small>
+      <h2>${clean(t.title)}</h2><small>${clean(t.venue||home)} · ${clean(seatText(t))}</small>
       ${past?'<small class="warn">Confirm attendance in Edit</small>':''}
       ${t.status==='attended'&&alist==null?'<small>A-List use unknown</small>':''}
       ${spend!=null||owed>0?`<small>${dollars(spend)} net${owed>0?` · ${dollars(owed)} still owed`:''}</small>`:''}
@@ -244,7 +246,7 @@ window.plus = (() => {
     const on=cfg().mailSync!==false
     const stamp=m.last?new Date(m.last*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No automatic check yet'
     const section=(rows,label)=>rows.length?'<details><summary>'+clean(label)+' · '+rows.length+'</summary>'+rows.map(([t,title,v,seats,state,al])=>'<article><h3>'+clean(title)+'</h3><small>'+clean(when(t))+' · '+t.slice(0,4)+'</small><small>'+clean(v)+'</small><strong>'+clean(seats)+'</strong><small>'+clean(state)+(al?' · A-List savings':'')+'</small></article>').join('')+'</details>':''
-    return '<section class="xp" id="xp-mail"><div class="kicker">AMC receipts · '+m.rows.length+' orders</div><h2>'+clean(on?m.state:'Import paused')+'</h2><small>'+clean(stamp)+'</small>'+check('xp-mail-on','Import new receipts',on)+'<small>Pausing leaves Gmail forwarding on. Orders do not confirm attendance. Review refunds show original seats.</small>'+(m.unmatched?'<p>'+m.unmatched+' messages need review in the ticket inbox.</p>':'')+section(m.rows.filter(x=>x[4].startsWith('Review')),'Review')+'<details><summary>Order history</summary>'+[...new Set(m.rows.map(x=>x[0].slice(0,4)))].map(y=>section(m.rows.filter(x=>x[0].startsWith(y)),y)).join('')+'</details></section>'
+    return '<section class="xp" id="xp-mail"><div class="kicker">AMC receipts · '+m.rows.length+' orders</div><h2>'+clean(on?m.state:'Import paused')+'</h2><small>'+clean(stamp)+'</small>'+check('xp-mail-on','Import new receipts',on)+'<small>Pausing leaves Gmail forwarding on. Orders do not confirm attendance. Refund counts update automatically. Check AMC for missing seat numbers. Orders under review show original seats.</small>'+(m.unmatched?'<p>'+m.unmatched+' messages need review in the ticket inbox.</p>':'')+section(m.rows.filter(x=>x[4].startsWith('Review')),'Review')+'<details><summary>Order history</summary>'+[...new Set(m.rows.map(x=>x[0].slice(0,4)))].map(y=>section(m.rows.filter(x=>x[0].startsWith(y)),y)).join('')+'</details></section>'
   }
   function tickets(){
     if(unavailable())return
@@ -300,7 +302,7 @@ window.plus = (() => {
     return `<details class="xp-preview" data-xshow="${obj}"><summary>Seats & actions</summary>
       ${seatMap(points,selected)}
       ${url?link(url,'Book at AMC'):''}
-      ${held?`<small>Already logged · ${clean(held.seats.join(', '))}</small>`:''}
+      ${held?`<small>Already logged · ${clean(seatText(held))}</small>`:''}
       <div class="xp-buttons">
         <button data-act="add">${held?'Edit ticket':'Log ticket'}</button><button data-act="copy">Copy</button>
         <button data-act="invite">Invite</button><button data-act="cal">Calendar</button>
@@ -311,7 +313,7 @@ window.plus = (() => {
   }
   async function share(t,invite,output){
     const url=safeLink(t.url)||'https://www.amctheatres.com/movie-theatres/new-york-city/amc-lincoln-square-13/showtimes?date='+encodeURIComponent(t.day||t.time.slice(0,10))
-    const detail=`${t.title} · ${when(t.time)} · ${t.seats.join(' + ')} · ${home}`
+    const detail=`${t.title} · ${when(t.time)} · ${seatText(t,' + ')} · ${home}`
     const text=invite?`${t.title} at Lincoln Square IMAX ${when(t.time)}. In?`:detail
     try{
       if(invite&&navigator.share){await navigator.share({text,url});return}
