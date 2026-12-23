@@ -483,8 +483,8 @@ window.plus = (() => {
       `<div id="xp-shop">${split(input('xp-seller','Seller',w.seller,'text','maxlength="80"'),input('xp-condition','Condition',w.condition,'text','maxlength="80"'))}
         ${amount('xp-cashback','Cash back %',w.cashback,100)}<small id="xp-net"></small></div>`+
       `<div id="xp-travel">${input('xp-policy','Room & cancellation terms',w.policy,'text','maxlength="80"')}
-        ${check('xp-review','Compare competing travel offers with Codex',w.review===true)}
-        <small>Uses tokens for new competing fares only. Shares numeric totals, durations and stops. No bookings.</small></div>`
+        ${check('xp-review','Compare flight trade-offs',w.review===true)}
+        <small>When verified quotes are available, compare price, travel time and stops using fixed rules. No tokens or bookings.</small></div>`
     edit(i<0?'New watch':'Edit watch',fields,()=>{
       const title=$('xp-name').value.trim(),url=$('xp-url').value.trim(),channel=$('xp-kind').value
       if(!title)return 'Enter a title.'
@@ -552,7 +552,7 @@ window.plus = (() => {
     function watches(){
       return `<button class="xp-wide green" id="xp-new">+ New watch</button>
       ${c.watches.map((w,i)=>`<section class="xp"><div class="kicker">${clean(channels[w.channel])}</div><h2>${clean(w.title)}</h2>
-        ${diningPlan(w,i)}<small>${[w.max!=null?'Up to '+money(w.max):'',w.price!=null?'Original '+money(w.price):'',w.condition,w.seller,w.policy,w.review?'Codex review on':'',w.cashback?w.cashback+'% back':''].filter(Boolean).map(clean).join(' · ')}</small>
+        ${diningPlan(w,i)}<small>${[w.max!=null?'Up to '+money(w.max):'',w.price!=null?'Original '+money(w.price):'',w.condition,w.seller,w.policy,w.channel==='travel'&&w.review?'Flight comparison on':'',w.cashback?w.cashback+'% back':''].filter(Boolean).map(clean).join(' · ')}</small>
         <div class="xp-buttons">${w.provider?'':link(w.url,'Listing')}<button data-xwatch="${i}">Edit</button><button data-xremove="${i}" class="xp-danger">Remove</button></div></section>`).join('')||'<section><h2>Nothing tracked yet</h2><p>Add a watch to follow a product, a fare or a listing. Check Discover for source status.</p></section>'}
         <details class="xp"><summary>Shopping presets</summary>
           <small>Pick a starting point to edit before saving.</small>
